@@ -42,7 +42,7 @@ function runYtDlp(args) {
     p.stdout.on('data', d => out += d);
     p.stderr.on('data', d => err += d);
     p.on('error', e => reject(new Error('yt-dlp não encontrado. Instale: https://github.com/yt-dlp/yt-dlp')));
-    p.on('close', code => code === 0 ? resolve(out) : reject(new Error(err.split('\n').filter(Boolean).pop() || 'Falha no yt-dlp')));
+    p.on('close', code => code === 0 ? resolve(out) : reject(new Error((console.error(err.slice(-4000)), err.split('\n').filter(Boolean).pop()) || 'Falha no yt-dlp')));
   });
 }
 
@@ -95,7 +95,7 @@ app.get('/api/download', rateLimit, async (req, res) => {
       let err = '';
       child.stderr.on('data', d => err += d);
       child.on('error', () => reject(new Error('yt-dlp/ffmpeg não encontrado no servidor.')));
-      child.on('close', c => c === 0 ? resolve() : reject(new Error(err.split('\n').filter(Boolean).pop() || 'Falha na conversão')));
+      child.on('close', c => c === 0 ? resolve() : reject(new Error((console.error(err.slice(-4000)), err.split('\n').filter(Boolean).pop()) || 'Falha na conversão')));
     });
 
     if (!fs.existsSync(file)) throw new Error('Arquivo MP4 não foi gerado.');
