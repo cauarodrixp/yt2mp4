@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YouTube para MP4</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:560px;margin:2rem auto;padding:0 1rem;line-height:1.4}
+  input,select,button{font-size:1rem;padding:.6rem;width:100%;box-sizing:border-box;margin:.3rem 0}
+  button{cursor:pointer}
+  #info{display:none;margin-top:1rem}
+  #info img{max-width:100%}
+  #msg{margin-top:1rem;min-height:1.5rem}
+  .err{color:#b00020}
+  label.chk{display:flex;gap:.5rem;align-items:flex-start;font-size:.9rem}
+  label.chk input{width:auto;margin-top:.2rem}
+</style>
+</head>
+<body>
+<h1>YouTube para MP4</h1>
+<input id="url" type="url" placeholder="Cole o link do YouTube">
+<button id="btnInfo">Buscar vídeo</button>
+
+<div id="info">
+  <img id="thumb" alt="">
+  <h3 id="title"></h3>
+  <p id="meta"></p>
+  <select id="quality"></select>
+  <label class="chk"><input type="checkbox" id="rights"> Tenho os direitos sobre este vídeo ou permissão para baixá-lo.</label>
+  <button id="btnDl">Converter e baixar MP4</button>
+</div>
+<div id="msg"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const msg = (t, err) => { $('msg').textContent = t; $('msg').className = err ? 'err' : ''; };
+const fmt = s => { s = s|0; const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return (h?h+':':'')+String(m).padStart(h?2:1,'0')+':'+String(x).padStart(2,'0'); };
+
+$('btnInfo').onclick = async () => {
+  $('info').style.display = 'none';
+  const url = $('url').value.trim();
+  if (!url) return msg('Cole um link primeiro.', true);
+  msg('Buscando informações...'); $('btnInfo').disabled = true;
+  try {
+    const r = await fetch('/api/info?url=' + encodeURIComponent(url));
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    $('thumb').src = d.thumbnail; $('title').textContent = d.title;
+    $('meta').textContent = (d.channel || '') + ' • ' + fmt(d.duration);
+    $('quality').innerHTML = d.qualities.map(q => '<option value="'+q+'">'+q+'p</option>').join('');
+    $('quality').value = d.qualities[d.qualities.length - 1];
+    $('info').style.display = 'block'; msg('');
+  } catch (e) { msg(e.message, true); }
+  $('btnInfo').disabled = false;
+};
+
+$('btnDl').onclick = async () => {
+  if (!$('rights').checked) return msg('Confirme que você tem direitos sobre o vídeo.', true);
+  const url = $('url').value.trim(), q = $('quality').value;
+  msg('Convertendo... isso pode levar alguns minutos.'); $('btnDl').disabled = true;
+  try {
+    const r = await fetch('/api/download?url='+encodeURIComponent(url)+'&quality='+q);
+    if (!r.ok) throw new Error((await r.json()).error);
+    const blob = await r.blob();
+    const name = (r.headers.get('content-disposition') || '').match(/filename="?([^";]+)"?/);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name ? name[1] : 'video.mp4';
+    document.body.appendChild(a); a.click(); a.remove();
+    msg('Download concluído.');
+  } catch (e) { msg(e.message, true); }
+  $('btnDl').disabled = false;
+};
+</script>
+</body>
+</html>
